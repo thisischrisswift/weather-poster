@@ -9,9 +9,9 @@ function mod(n, m) {
 // Futura PT is delivered by the Adobe Fonts kit, so it is a CSS family rather
 // than a parsed font object. p5 can draw with it, but cannot extract outlines
 // from it — see sampleTypeOutline().
-function applyPosterFont(target, size) {
+function applyPosterFont(target, size, weight = CONFIG.TYPE_WEIGHT) {
     target.textFont(CONFIG.TYPE_FALLBACK);
-    target.textStyle(BOLD);
+    target.textStyle(weight >= 600 ? BOLD : NORMAL);
     target.textSize(size);
 }
 
@@ -369,7 +369,7 @@ function drawReadout() {
     drawingContext.shadowBlur = 8;
     fill(255);
     noStroke();
-    applyPosterFont(window, 12);
+    applyPosterFont(window, 12, CONFIG.READOUT_WEIGHT);
 
     // On a narrow or touch screen the on-screen stepper occupies the
     // bottom-right corner, so the readout moves clear of it and the location

@@ -8,6 +8,13 @@ const CONFIG = {
     // opentype-based outline extraction (p5's textToPoints), which is why the
     // wind trails sample the rendered glyphs instead — see sampleTypeOutline().
     TYPE_FAMILY: 'futura-pt',
+    // The kit carries a real 400 and 700 for this family, so neither weight is
+    // synthesised. The poster sets 400: Futura PT Bold is wide enough that it
+    // forces a smaller size to fit, which shortens the glyph contours and so
+    // thins out the very trails the piece is built on. The small readout stays
+    // at 700, where thin strokes would disappear against the imagery.
+    TYPE_WEIGHT: 400,
+    READOUT_WEIGHT: 700,
     TYPE_FALLBACK: 'futura-pt, "Futura", "Avenir Next", system-ui, sans-serif',
 
     // Type layout
@@ -20,7 +27,7 @@ const CONFIG = {
     // Outline sampling. The glyphs are stroked into an offscreen buffer at
     // this weight and read back on the same grid, giving roughly one trail
     // source per OUTLINE_SAMPLE_STEP pixels of contour.
-    OUTLINE_SAMPLE_STEP: 2,
+    OUTLINE_SAMPLE_STEP: 1,
     OUTLINE_MAX_POINTS: 6000,
 
     // Type legibility. The base palette clears 4.5:1 against white on its own,
