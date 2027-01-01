@@ -1,3 +1,14 @@
+/* Staatliches, SIL Open Font License 1.1 — see fonts/OFL.txt.
+   Served locally so the page has no third-party font dependency and no
+   domain-locked kit to keep in sync with wherever it is deployed. */
+@font-face {
+    font-family: "Staatliches";
+    src: url("fonts/Staatliches.ttf") format("truetype");
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+
 html,
 body {
     margin: 0;
@@ -5,12 +16,14 @@ body {
     width: 100%;
     height: 100%;
     overflow: hidden;
-    /* Prevent scrollbars */
-    font-family: "futura-100", sans-serif;
+    /* Prevent scrollbars; the canvas fills the viewport. */
+    background: #111;
+    font-family: "Staatliches", "Futura", "Avenir Next", system-ui, sans-serif;
     color: #fff;
 }
 
-/* Canvas will be fixed in the background */
+/* The canvas sits at z-index 0, not -1: a negative z-index would put it
+   behind the page background, which is painted by the root element. */
 canvas {
     display: block;
     position: fixed;
@@ -18,52 +31,57 @@ canvas {
     left: 0;
     width: 100%;
     height: 100%;
-    z-index: -1;
+    z-index: 0;
 }
 
-/* Container for UI overlays */
+/* Overlay that holds the UI chrome. */
 #container {
     position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
+    inset: 0;
+    z-index: 1;
     pointer-events: none;
-    /* Let clicks pass through to canvas if needed */
+    /* Let clicks and swipes reach the canvas. */
     box-sizing: border-box;
-    padding: 20px;
+    padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 20px
+        max(20px, env(safe-area-inset-left));
 }
 
-/* Controls need pointer events re-enabled */
+#searchForm {
+    margin: 0;
+}
+
 #controls {
     pointer-events: auto;
     display: flex;
     gap: 10px;
     margin-bottom: 10px;
+    flex-wrap: wrap;
 }
 
-input {
+input[type="search"] {
     padding: 10px;
     border-radius: 5px;
-    border: none;
+    border: 1px solid transparent;
     background: rgba(51, 51, 51, 0.8);
-    /* Semi-transparent */
     color: #fff;
+    /* 16px keeps iOS Safari from zooming the viewport on focus. */
     font-size: 16px;
-    outline: none;
+    font-family: inherit;
+    -webkit-backdrop-filter: blur(5px);
     backdrop-filter: blur(5px);
 }
 
 button {
     padding: 10px 20px;
     border-radius: 5px;
-    border: none;
+    border: 1px solid transparent;
     background: rgba(68, 68, 68, 0.8);
-    /* Semi-transparent */
     color: #fff;
     font-size: 16px;
+    font-family: inherit;
     cursor: pointer;
     transition: background 0.2s;
+    -webkit-backdrop-filter: blur(5px);
     backdrop-filter: blur(5px);
 }
 
@@ -71,9 +89,70 @@ button:hover {
     background: rgba(85, 85, 85, 0.9);
 }
 
+/* A visible focus ring, since `outline: none` left keyboard users with none. */
+input[type="search"]:focus-visible,
+button:focus-visible {
+    outline: none;
+    border-color: #fff;
+    box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.6);
+}
+
 #status {
+    margin: 0;
     font-size: 14px;
-    color: rgba(255, 255, 255, 0.8);
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    line-height: 1.4;
+    max-width: 48ch;
+    color: rgba(255, 255, 255, 0.9);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
     pointer-events: auto;
+}
+
+/* Touch control for the preset rotation; the arrow keys cover the desktop. */
+#stepper {
+    position: absolute;
+    right: max(20px, env(safe-area-inset-right));
+    bottom: max(20px, env(safe-area-inset-bottom));
+    display: none;
+    gap: 10px;
+    pointer-events: auto;
+}
+
+#stepper button {
+    min-width: 48px;
+    min-height: 48px;
+    font-size: 20px;
+    line-height: 1;
+}
+
+@media (hover: none) and (pointer: coarse) {
+    #stepper {
+        display: flex;
+    }
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
+.noscript {
+    position: relative;
+    z-index: 2;
+    margin: 0;
+    padding: 20px;
+    background: #111;
+    font-size: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    button {
+        transition: none;
+    }
 }

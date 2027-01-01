@@ -3,22 +3,51 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="description"
+        content="A generative poster that renders the weather of a place as colour, gradient motion and wind-blown type.">
+    <meta name="color-scheme" content="dark">
     <title>Weather Poster</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
-    <link rel="stylesheet" href="https://use.typekit.net/jxm2jsg.css">
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"
+        integrity="sha384-bOv+b6RV+dlZvdQAx6+cJ+FK9ab8JCSVWyJ1JPhMVQjPW+4C8V2cOKK+qZDfnRnx"
+        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
-    <div id="container">
-        <div id="controls">
-            <input type="text" id="citySearch" placeholder="Enter city name...">
-            <button id="searchButton">Search</button>
-        </div>
-        <div id="status">Initializing...</div>
-        <!-- Canvas will be created here by p5.js -->
-    </div>
+    <noscript>
+        <p class="noscript">Weather Poster draws itself with JavaScript and the Canvas API. Please enable JavaScript to
+            view it.</p>
+    </noscript>
+
+    <main id="container">
+        <form id="searchForm" role="search">
+            <div id="controls">
+                <label class="visually-hidden" for="citySearch">City name</label>
+                <input type="search" id="citySearch" name="city" placeholder="Enter city name…"
+                    autocomplete="off" autocapitalize="words" spellcheck="false">
+                <button id="searchButton" type="submit">Search</button>
+            </div>
+        </form>
+
+        <p id="status" role="status" aria-live="polite">Initialising…</p>
+
+        <nav id="stepper" aria-label="Preset locations">
+            <button type="button" data-step="-1" aria-label="Previous location">←</button>
+            <button type="button" data-step="1" aria-label="Next location">→</button>
+        </nav>
+    </main>
+
+    <!-- p5.js appends the canvas to <body>; #container overlays it. -->
+    <script src="js/config.js"></script>
+    <script src="js/state.js"></script>
+    <script src="js/net.js"></script>
+    <script src="js/geocode.js"></script>
+    <script src="js/weather.js"></script>
+    <script src="js/basemap.js"></script>
+    <script src="js/poster.js"></script>
     <script src="sketch.js"></script>
 </body>
 

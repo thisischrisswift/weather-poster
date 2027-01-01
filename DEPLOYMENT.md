@@ -1,82 +1,49 @@
-# 🚀 Deployment Guide - GitHub Pages
+# Deployment
 
-This guide will help you deploy your Weather Poster to GitHub Pages.
+The site is static — HTML, CSS, JS and one font file. There is no build step
+and there are no API keys: Open-Meteo, Nominatim and the Esri imagery export
+are all reached unauthenticated from the browser.
 
-## Prerequisites
-- GitHub account
-- Git installed locally (✅ already done!)
+## GitHub Pages
 
-## Step 1: Create GitHub Repository
+Pages is configured to serve the repository root of `main`:
 
-1. Go to [GitHub](https://github.com) and sign in
-2. Click the **"+"** icon in the top right corner
-3. Select **"New repository"**
-4. Configure your repository:
-   - **Repository name**: `weather-poster` (or any name you prefer)
-   - **Visibility**: Public (required for free GitHub Pages)
-   - **DO NOT** initialize with README, .gitignore, or license (we already have these)
-5. Click **"Create repository"**
+**Settings → Pages → Source:** Deploy from a branch · `main` · `/ (root)`
 
-## Step 2: Connect Local Repository to GitHub
-
-After creating the repository, GitHub will show you commands. Use these:
+Publishing is then just:
 
 ```bash
-cd /Users/cswift/.gemini/antigravity/scratch/weather-poster
-git remote add origin https://github.com/YOUR_USERNAME/weather-poster.git
-git branch -M main
-git push -u origin main
-```
-
-**Replace `YOUR_USERNAME` with your actual GitHub username!**
-
-## Step 3: Enable GitHub Pages
-
-1. Go to your repository on GitHub
-2. Click **"Settings"** tab
-3. Click **"Pages"** in the left sidebar
-4. Under **"Source"**, select:
-   - Branch: `main`
-   - Folder: `/ (root)`
-5. Click **"Save"**
-
-## Step 4: Access Your Live Site
-
-After 1-2 minutes, your site will be live at:
-```
-https://YOUR_USERNAME.github.io/weather-poster/
-```
-
-GitHub will show you the exact URL in the Pages settings.
-
-## Making Updates
-
-Whenever you make changes to your project:
-
-```bash
-git add .
-git commit -m "Description of your changes"
 git push
 ```
 
-GitHub Pages will automatically rebuild and deploy your site within a few minutes!
+Pages rebuilds within a minute or two.
+
+## Requirements for any other host
+
+- Serve over **HTTPS**. The Geolocation API is only available in a secure
+  context, so on plain HTTP the poster falls back to the preset locations.
+- Serve `fonts/Staatliches.ttf` with a normal font MIME type and permissive
+  CORS — p5's `loadFont()` fetches it, and `textToPoints()` needs the parsed
+  outlines.
+- No server-side configuration, redirects or headers are required.
 
 ## Troubleshooting
 
-### Site not loading?
-- Wait 2-3 minutes for initial deployment
-- Check that GitHub Pages is enabled in Settings → Pages
-- Verify your repository is public
+**The poster shows "NO LOCATION".**
+Geolocation was denied or timed out. Search for a city, or use ← / →. Check the
+site is being served over HTTPS.
 
-### Weather API not working?
-- Make sure your API keys are valid
-- Check browser console for errors (F12)
+**The background is a flat colour with no satellite image.**
+The Esri export endpoint refused or timed out — the browser console will say
+which. This is an undocumented endpoint and can change without notice; the
+poster is designed to keep working without it.
 
-### Need to update the site?
-- Make your changes locally
-- Commit and push using the commands above
-- Wait 1-2 minutes for GitHub to rebuild
+**"Weather unavailable" in the status line.**
+Open-Meteo is unreachable or rate-limiting. The last good reading stays on
+screen, marked `(last known)`.
 
----
-
-**🎉 That's it! Your Weather Poster will be live for the world to see!**
+**Nothing renders at all.**
+Usually `fonts/Staatliches.ttf` failing to load. The sketch logs that and falls
+back to a system font, so a blank page points instead at p5 itself not
+loading — check the Subresource Integrity hash in `index.html` still matches
+the pinned version on cdnjs.
