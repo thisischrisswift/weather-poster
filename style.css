@@ -1,13 +1,7 @@
-/* Staatliches, SIL Open Font License 1.1 — see fonts/OFL.txt.
-   Served locally so the page has no third-party font dependency and no
-   domain-locked kit to keep in sync with wherever it is deployed. */
-@font-face {
-    font-family: "Staatliches";
-    src: url("fonts/Staatliches.ttf") format("truetype");
-    font-weight: 400;
-    font-style: normal;
-    font-display: swap;
-}
+/* Futura PT comes from the Adobe Fonts kit linked in index.html. Nothing is
+   redistributed from this repo, which is the point: web delivery is what the
+   kit licenses. The kit is domain-locked, so every host this is published to
+   must be listed in its settings at fonts.adobe.com. */
 
 html,
 body {
@@ -18,7 +12,8 @@ body {
     overflow: hidden;
     /* Prevent scrollbars; the canvas fills the viewport. */
     background: #111;
-    font-family: "Staatliches", "Futura", "Avenir Next", system-ui, sans-serif;
+    font-family: "futura-pt", "Futura", "Avenir Next", system-ui, sans-serif;
+    font-weight: 700;
     color: #fff;
 }
 

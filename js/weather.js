@@ -10,8 +10,8 @@ function weatherURL(lat, lon) {
     const params = new URLSearchParams({
         latitude: lat,
         longitude: lon,
-        current: 'temperature_2m,wind_speed_10m,wind_direction_10m',
-        hourly: 'temperature_2m',
+        current: 'temperature_2m,wind_speed_10m,wind_direction_10m,precipitation,weather_code,cloud_cover',
+        hourly: 'temperature_2m,visibility',
         temperature_unit: 'celsius',
         wind_speed_unit: 'kmh',
         // `timezone=auto` makes hourly.time local to the *place*, which is what
@@ -23,6 +23,14 @@ function weatherURL(lat, lon) {
         forecast_days: '2',
     });
     return `${OPEN_METEO}?${params}`;
+}
+
+// Read an hourly series at the observation hour.
+function hourlyNow(data, field) {
+    const hourly = data.hourly;
+    if (!hourly || !Array.isArray(hourly.time) || !hourly[field]) return null;
+    const i = hourly.time.indexOf(`${data.current.time.slice(0, 13)}:00`);
+    return i === -1 ? null : hourly[field][i];
 }
 
 // Find the temperature FORECAST_HOURS_AHEAD from the observation time by
@@ -49,11 +57,16 @@ async function fetchWeather() {
         Object.assign(state.weather, {
             loaded: true,
             error: null,
-            windSpeed: 25,
-            windDir: 90,
+            windSpeed: fake.windSpeed ?? 25,
+            windDir: fake.windDir ?? 90,
             temp: fake.temp,
             forecastTemp: fake.forecastTemp,
             trend: fake.trend,
+            precipitation: fake.precipitation ?? 0,
+            weatherCode: fake.weatherCode ?? 0,
+            cloudCover: fake.cloudCover ?? 0,
+            visibility: fake.visibility ?? CONFIG.FOG_CLEAR_M,
+            condition: describeWeatherCode(fake.weatherCode ?? 0),
         });
         invalidateGradient();
         return;
@@ -73,6 +86,7 @@ async function fetchWeather() {
 
         const temp = data.current.temperature_2m;
         const forecastTemp = forecastTempFrom(data, temp);
+        const code = data.current.weather_code ?? 0;
 
         Object.assign(state.weather, {
             loaded: true,
@@ -82,6 +96,11 @@ async function fetchWeather() {
             temp,
             forecastTemp,
             trend: forecastTemp - temp,
+            precipitation: data.current.precipitation ?? 0,
+            weatherCode: code,
+            cloudCover: data.current.cloud_cover ?? 0,
+            visibility: hourlyNow(data, 'visibility') ?? CONFIG.FOG_CLEAR_M,
+            condition: describeWeatherCode(code),
         });
 
         invalidateGradient();
@@ -130,4 +149,32 @@ function temperatureToColor(temp) {
         }
     }
     return color(...last.color);
+}
+
+
+// --- Derived quantities ----------------------------------------------------
+
+// Rain rates are very long-tailed: a drizzle and a downpour differ by two
+// orders of magnitude. Compress logarithmically so ordinary weather still
+// moves the needle.
+function precipIntensity() {
+    const mm = Math.max(0, state.weather.precipitation || 0);
+    if (mm <= 0) return 0;
+    return constrain(Math.log1p(mm) / Math.log1p(CONFIG.PRECIP_SCALE_MM), 0, 1);
+}
+
+// 0 = clear air, 1 = cannot see the far side of the street. The fog weather
+// codes force a floor, because reported visibility can lag the observation.
+function fogAmount() {
+    const w = state.weather;
+    if (!w.loaded) return 0;
+
+    const v = constrain(w.visibility ?? CONFIG.FOG_CLEAR_M, CONFIG.FOG_FULL_M, CONFIG.FOG_CLEAR_M);
+    // Log scale: the difference between 300 m and 2 km matters far more than
+    // between 15 km and 20 km.
+    const byVisibility = 1 - (Math.log(v / CONFIG.FOG_FULL_M)
+        / Math.log(CONFIG.FOG_CLEAR_M / CONFIG.FOG_FULL_M));
+
+    const floor = w.condition && w.condition.kind === 'fog' ? 0.65 : 0;
+    return constrain(Math.max(byVisibility, floor), 0, 1);
 }

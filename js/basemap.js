@@ -15,12 +15,21 @@ const ESRI_EXPORT =
 // one (easy to trigger by holding the arrow keys).
 let basemapRequestToken = 0;
 
+// The request is sized to the canvas AND to the fog, so both invalidate it.
+let basemapKey = null;
+
 function basemapURL(lat, lon, pxWidth, pxHeight) {
     // A degree of longitude is only cos(latitude) as wide on the ground as a
     // degree of latitude, and the canvas is rarely square. Correct for both,
     // or the imagery arrives stretched — badly so away from the equator.
     const clampedLat = constrain(lat, -CONFIG.BASEMAP_MAX_ABS_LAT, CONFIG.BASEMAP_MAX_ABS_LAT);
-    const latDelta = CONFIG.BASEMAP_HALF_HEIGHT_DEG;
+
+    // In fog you cannot see the far side of the city, so do not show it: the
+    // box closes in as visibility drops. Together with the grey wash in
+    // drawBackdrop(), fog is expressed by removing information about the place
+    // rather than by drawing anything on top of it.
+    const zoom = lerp(1, CONFIG.FOG_MAX_ZOOM, Math.round(fogAmount() * 10) / 10);
+    const latDelta = CONFIG.BASEMAP_HALF_HEIGHT_DEG * zoom;
     const lonDelta = latDelta * (pxWidth / pxHeight) / Math.cos(radians(clampedLat));
 
     const minLon = lon - lonDelta;
@@ -47,12 +56,18 @@ function basemapPixelSize() {
     return { w: Math.max(1, width * scale), h: Math.max(1, height * scale) };
 }
 
-function updateBasemap() {
+function updateBasemap(force = false) {
     if (!hasCoords()) return;
 
-    const token = ++basemapRequestToken;
     const { w, h } = basemapPixelSize();
     const url = basemapURL(state.lat, state.lon, w, h);
+
+    // Fog is quantised before it reaches the URL, so ordinary drift in the
+    // visibility reading does not re-request the same picture.
+    if (!force && url === basemapKey) return;
+    basemapKey = url;
+
+    const token = ++basemapRequestToken;
 
     loadImage(
         url,

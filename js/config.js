@@ -3,6 +3,13 @@
 // ---------------------------------------------------------------------------
 
 const CONFIG = {
+    // Type. Futura PT comes from the Adobe Fonts kit loaded in index.html, so
+    // no font binary is redistributed with this repo. That rules out
+    // opentype-based outline extraction (p5's textToPoints), which is why the
+    // wind trails sample the rendered glyphs instead — see sampleTypeOutline().
+    TYPE_FAMILY: 'futura-pt',
+    TYPE_FALLBACK: 'futura-pt, "Futura", "Avenir Next", system-ui, sans-serif',
+
     // Type layout
     TYPE_MAX_SIZE: 300,
     TYPE_MIN_SIZE: 20,
@@ -10,7 +17,11 @@ const CONFIG = {
     TYPE_LINE_HEIGHT: 1.1,
     TYPE_BOX_W: 0.8,           // fraction of canvas width the type may occupy
     TYPE_BOX_H: 0.8,
-    TYPE_SAMPLE_FACTOR: 0.5,   // textToPoints density: lower = more points
+    // Outline sampling. The glyphs are stroked into an offscreen buffer at
+    // this weight and read back on the same grid, giving roughly one trail
+    // source per OUTLINE_SAMPLE_STEP pixels of contour.
+    OUTLINE_SAMPLE_STEP: 2,
+    OUTLINE_MAX_POINTS: 6000,
 
     // Type legibility. The base palette clears 4.5:1 against white on its own,
     // but the SCREEN-blended satellite layer can only lighten it, so contrast
@@ -34,6 +45,20 @@ const CONFIG = {
     GRADIENT_RES: 256,         // rows in the cached gradient buffer
     STABLE_PULSE_PX: 20,
 
+    // Precipitation. `precipitation` is millimetres in the last hour; the
+    // useful range is roughly 0-10 with a very long tail, so it is mapped
+    // logarithmically and clamped, or a thunderstorm pegs the effect and every
+    // ordinary shower looks identical.
+    PRECIP_SCALE_MM: 10,
+    FLASH_MIN_GAP_S: 2.5,
+    FLASH_DURATION_S: 0.12,
+
+    // Fog. Visibility in metres; below FOG_FULL_M the imagery is gone.
+    FOG_CLEAR_M: 20000,
+    FOG_FULL_M: 300,
+    FOG_GRAY: 178,
+    FOG_MAX_ZOOM: 0.3,   // bbox shrinks to this fraction at full fog
+
     // Basemap (Esri World Imagery export)
     BASEMAP_HALF_HEIGHT_DEG: 0.05,   // ~5.5 km above and below centre
     BASEMAP_MAX_PX: 2048,            // Esri export caps out around 4096
@@ -43,6 +68,7 @@ const CONFIG = {
     // Network
     WEATHER_REFRESH_MS: 15 * 60 * 1000,  // Open-Meteo's `current` interval is 900 s
     FETCH_TIMEOUT_MS: 12000,
+    FONT_TIMEOUT_MS: 4000,
     RESIZE_DEBOUNCE_MS: 150,
 
     // Chrome
@@ -67,8 +93,22 @@ const PRESET_LOCATIONS = [
 // appended when the page is loaded with ?debug=1 so they never appear in the
 // published poster's rotation.
 const DEBUG_LOCATIONS = [
-    { name: "TEST — WARMING", lat: 40.7128, lon: -74.0060, fakeWeather: { temp: -15, forecastTemp: 25, trend: 40 } },
-    { name: "TEST — COOLING", lat: 51.5074, lon: -0.1278, fakeWeather: { temp: 30, forecastTemp: -10, trend: -40 } },
+    { name: "TEST WARMING", lat: 40.7128, lon: -74.0060,
+      fakeWeather: { temp: -15, forecastTemp: 25, trend: 40 } },
+    { name: "TEST COOLING", lat: 51.5074, lon: -0.1278,
+      fakeWeather: { temp: 30, forecastTemp: -10, trend: -40 } },
+    { name: "TEST RAIN", lat: 47.6062, lon: -122.3321,
+      fakeWeather: { temp: 11, forecastTemp: 10, trend: -1, weatherCode: 63,
+                     precipitation: 4.5, windSpeed: 22, windDir: 200 } },
+    { name: "TEST SNOW", lat: 60.1699, lon: 24.9384,
+      fakeWeather: { temp: -6, forecastTemp: -8, trend: -2, weatherCode: 73,
+                     precipitation: 2.5, windSpeed: 12, windDir: 315 } },
+    { name: "TEST FOG", lat: 37.7749, lon: -122.4194,
+      fakeWeather: { temp: 13, forecastTemp: 13, trend: 0, weatherCode: 45,
+                     precipitation: 0, visibility: 400, windSpeed: 6, windDir: 270 } },
+    { name: "TEST STORM", lat: 25.7617, lon: -80.1918,
+      fakeWeather: { temp: 28, forecastTemp: 24, trend: -4, weatherCode: 95,
+                     precipitation: 9, windSpeed: 45, windDir: 130 } },
 ];
 
 const DEBUG_MODE = new URLSearchParams(window.location.search).get('debug') === '1';
@@ -91,3 +131,66 @@ function hasTouchStepper() {
 const locations = DEBUG_MODE
     ? PRESET_LOCATIONS.concat(DEBUG_LOCATIONS)
     : PRESET_LOCATIONS.slice();
+
+// ---------------------------------------------------------------------------
+// Weather conditions
+// ---------------------------------------------------------------------------
+
+// WMO weather codes, as Open-Meteo reports them in `current.weather_code`.
+function describeWeatherCode(code) {
+    const table = {
+        0: ['clear', 'CLEAR'],
+        1: ['clear', 'MAINLY CLEAR'],
+        2: ['cloud', 'PARTLY CLOUDY'],
+        3: ['cloud', 'OVERCAST'],
+        45: ['fog', 'FOG'],
+        48: ['fog', 'FREEZING FOG'],
+        51: ['drizzle', 'LIGHT DRIZZLE'],
+        53: ['drizzle', 'DRIZZLE'],
+        55: ['drizzle', 'HEAVY DRIZZLE'],
+        56: ['drizzle', 'FREEZING DRIZZLE'],
+        57: ['drizzle', 'FREEZING DRIZZLE'],
+        61: ['rain', 'LIGHT RAIN'],
+        63: ['rain', 'RAIN'],
+        65: ['rain', 'HEAVY RAIN'],
+        66: ['rain', 'FREEZING RAIN'],
+        67: ['rain', 'FREEZING RAIN'],
+        71: ['snow', 'LIGHT SNOW'],
+        73: ['snow', 'SNOW'],
+        75: ['snow', 'HEAVY SNOW'],
+        77: ['snow', 'SNOW GRAINS'],
+        80: ['rain', 'LIGHT SHOWERS'],
+        81: ['rain', 'SHOWERS'],
+        82: ['rain', 'VIOLENT SHOWERS'],
+        85: ['snow', 'SNOW SHOWERS'],
+        86: ['snow', 'HEAVY SNOW SHOWERS'],
+        95: ['thunderstorm', 'THUNDERSTORM'],
+        96: ['thunderstorm', 'THUNDERSTORM, HAIL'],
+        99: ['thunderstorm', 'THUNDERSTORM, HAIL'],
+    };
+    const [kind, label] = table[code] || ['clear', ''];
+    return { kind, label };
+}
+
+// How each condition bends the trails that stream off the letterforms.
+//   fall      px of downward travel at full intensity
+//   spread    turbulence multiplier
+//   curl      how far a trail may rotate away from the fall line (turns)
+//   alpha     stroke opacity
+//   lengthMul scales the wind-driven part of the trail
+const PRECIP_PROFILES = {
+    clear:        { fall: 0,   spread: 1.0, curl: 0,    alpha: 0.39, lengthMul: 1.0 },
+    cloud:        { fall: 0,   spread: 1.0, curl: 0,    alpha: 0.39, lengthMul: 1.0 },
+    fog:          { fall: 0,   spread: 1.6, curl: 0.05, alpha: 0.22, lengthMul: 0.7 },
+    // Barely more than a fuzz on the glyph edge.
+    drizzle:      { fall: 45,  spread: 1.3, curl: 0.02, alpha: 0.30, lengthMul: 0.5 },
+    // Straight, fast, hard — the type is being rained through.
+    rain:         { fall: 190, spread: 0.6, curl: 0.01, alpha: 0.55, lengthMul: 1.2 },
+    // Snow drifts where rain falls: slow, wide, curling.
+    snow:         { fall: 70,  spread: 2.4, curl: 0.22, alpha: 0.78, lengthMul: 0.9 },
+    thunderstorm: { fall: 230, spread: 0.8, curl: 0.01, alpha: 0.62, lengthMul: 1.4 },
+};
+
+function precipProfile(kind) {
+    return PRECIP_PROFILES[kind] || PRECIP_PROFILES.clear;
+}

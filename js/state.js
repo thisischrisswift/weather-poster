@@ -19,13 +19,18 @@ const state = {
         trend: 0,
         windSpeed: 0,      // km/h
         windDir: 0,        // degrees, direction the wind comes FROM
+        precipitation: 0,  // mm in the last hour
+        weatherCode: 0,    // WMO code
+        cloudCover: 0,     // per cent
+        visibility: CONFIG.FOG_CLEAR_M,  // metres
+        condition: { kind: 'clear', label: '' },
     },
 
     // Typography
-    font: null,
-    fontFailed: false,
+    fontReady: false,
     typeSize: CONFIG.TYPE_MAX_SIZE,
-    lines: [],              // [{ text, x, y, points: [{x, y}] }]
+    lines: [],              // [{ text, x, y }]
+    points: [],             // trail sources sampled off the letterform contours
     textReady: false,
 
     // Layers

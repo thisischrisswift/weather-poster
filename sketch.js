@@ -8,28 +8,11 @@
 let resizeTimer = null;
 let weatherTimer = null;
 
-function preload() {
-    // Staatliches (SIL Open Font License) — textToPoints() needs a real font
-    // file, so this cannot come from the webfont kit used for the HTML chrome.
-    state.font = loadFont(
-        'fonts/Staatliches.ttf',
-        () => { /* loaded */ },
-        (error) => {
-            // Without this callback a 404 here throws inside preload() and the
-            // whole sketch renders nothing at all.
-            console.error('Could not load fonts/Staatliches.ttf — falling back to a system font.', error);
-            state.font = null;
-            state.fontFailed = true;
-        }
-    );
-}
-
 function setup() {
     // Parent the canvas to <body> explicitly. Left to itself p5 drops it into
     // #container, where it paints over the controls instead of behind them.
     createCanvas(windowWidth, windowHeight).parent(document.body);
     textAlign(LEFT, BASELINE);
-    if (state.font) textFont(state.font);
 
     describe(
         'A full-screen generative poster: the name of a place in large white type over '
@@ -38,11 +21,36 @@ function setup() {
     );
 
     wireControls();
+    waitForFont();
     requestGeolocation();
 
     // One refresh loop for every entry path. Open-Meteo's `current` block
     // carries interval: 900, so polling faster than this only burns requests.
     weatherTimer = setInterval(refreshWeather, CONFIG.WEATHER_REFRESH_MS);
+}
+
+// Futura PT arrives from the Adobe Fonts kit. Measuring or sampling before it
+// is ready would lay the type out in the fallback face and then never
+// re-measure, so the layout waits for it — but only briefly, because a blocked
+// or unreachable kit must not leave the poster blank.
+function waitForFont() {
+    const done = () => {
+        state.fontReady = true;
+        if (state.locationResolved) layoutType();
+    };
+
+    if (!document.fonts || !document.fonts.load) {
+        done();
+        return;
+    }
+
+    Promise.race([
+        document.fonts.load(`bold 100px "${CONFIG.TYPE_FAMILY}"`),
+        new Promise((resolve) => setTimeout(resolve, CONFIG.FONT_TIMEOUT_MS)),
+    ]).then(done).catch((error) => {
+        console.warn(`Could not load ${CONFIG.TYPE_FAMILY} from the font kit; using the fallback stack.`, error);
+        done();
+    });
 }
 
 function wireControls() {
@@ -73,7 +81,7 @@ function wireControls() {
 function draw() {
     const time = millis() / 1000;
 
-    drawBackdrop();
+    drawBackdrop(time);
     drawTrendGradient(time);
 
     if (!state.textReady) {
@@ -129,8 +137,9 @@ async function onLocationSuccess(position) {
         updateStatus("Could not look up the name of your location.");
     }
 
-    updateBasemap();
+    // Weather first: fog determines how tight the satellite bounding box is.
     await fetchWeather();
+    updateBasemap();
     layoutType();
     publishStatus();
 }
@@ -165,8 +174,8 @@ async function loadPreset(index) {
 
     updateStatus(`Loading ${state.locationText}…`);
 
-    updateBasemap();
     await fetchWeather();
+    updateBasemap();
     layoutType();
     publishStatus();
 }
@@ -211,8 +220,8 @@ async function searchCity(cityName) {
 
         updateStatus(`Loading ${state.locationText}…`);
 
-        updateBasemap();
         await fetchWeather();
+        updateBasemap();
         layoutType();
         publishStatus();
 
@@ -227,6 +236,7 @@ async function searchCity(cityName) {
 async function refreshWeather() {
     if (!hasCoords() && !(locations[state.locationIndex] || {}).fakeWeather) return;
     await fetchWeather();
+    updateBasemap();   // visibility may have changed the fog zoom
     publishStatus();
 }
 
@@ -268,7 +278,7 @@ function windowResized() {
         resizeCanvas(windowWidth, windowHeight);
         invalidateGradient();
         if (state.locationResolved) layoutType();
-        updateBasemap();   // the export is sized to the canvas
+        updateBasemap(true);   // the export is sized to the canvas
     }, CONFIG.RESIZE_DEBOUNCE_MS);
 }
 

@@ -44,10 +44,11 @@ function normalizeLocationName(nominatimData) {
         || address.suburb
         || address.county;
 
-    const state = address.state
-        || address.province
-        || address.region
-        || address['ISO3166-2-lvl4'];
+    // Not address['ISO3166-2-lvl4']: where Nominatim has no readable region
+    // name it returns a bare subdivision code, and "TROMSØ, NO-55, NORWAY" is
+    // not a poster. Better to name the country alone.
+    const state = [address.state, address.province, address.region]
+        .find((value) => value && !/^[A-Z]{2}-[A-Z0-9]{1,3}$/.test(value));
 
     const country = address.country;
 
@@ -56,7 +57,7 @@ function normalizeLocationName(nominatimData) {
     if (state) parts.push(US_STATE_ABBREVIATIONS[state] || state);
     // US and Canadian states are recognisable on their own; naming the country
     // as well just eats type space.
-    if (country && country !== "United States" && country !== "Canada") {
+    if (country && !(state && (country === "United States" || country === "Canada"))) {
         parts.push(country);
     }
 
