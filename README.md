@@ -91,6 +91,7 @@ js/geocode.js     Nominatim forward/reverse geocoding
 js/weather.js     Open-Meteo, temperature→colour mapping
 js/basemap.js     Esri World Imagery export, bounding-box maths
 js/poster.js      type layout, outline sampling, and each drawn layer
+                  (layer order: backdrop, trend gradient, trails, type, readout)
 build_site.py     builds the christopherswift.work/weather-poster copy
 ```
 

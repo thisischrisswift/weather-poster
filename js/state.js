@@ -37,9 +37,6 @@ const state = {
     basemap: null,
     basemapLoading: false,
     basemapFailed: false,
-    typeLayer: null,        // cached p5.Graphics holding the shadowed type
-    typeLayerKey: null,
-    typeLayerKeyWanted: null,
     gradient: null,         // cached p5.Graphics for the trend overlay
     gradientKey: null,      // invalidation key for the above
 };

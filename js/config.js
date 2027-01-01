@@ -30,15 +30,17 @@ const CONFIG = {
     OUTLINE_SAMPLE_STEP: 1,
     OUTLINE_MAX_POINTS: 6000,
 
-    // Type legibility. The base palette clears 4.5:1 against white on its own,
-    // but the SCREEN-blended satellite layer can only lighten it, so contrast
-    // is guaranteed locally by a shadow under the type rather than by the
-    // background colour alone. See drawPosterType().
-    // Tight and soft, not a halo. At 28/0.85 this read as a drawn outline or a
-    // bevel around the letterforms, especially at weight 400. It only has to
-    // darken the pixels immediately under the glyph edge.
-    TYPE_SHADOW_BLUR: 9,
-    TYPE_SHADOW_ALPHA: 0.5,
+    // The poster name carries no shadow, outline or scrim. It is deliberately
+    // not treated as something that must be read easily: the viewer already
+    // knows which place they are looking at, so the name is a given rather
+    // than information to decode. A contrast device also fought the piece's
+    // own effect, since the trails break the letterform edge regardless.
+    // The small readout is different — see READOUT_SHADOW_*.
+
+    // The readout does have to be read, and it is set small over arbitrary
+    // imagery, so it keeps a tight shadow.
+    READOUT_SHADOW_BLUR: 8,
+    READOUT_SHADOW_ALPHA: 0.8,
 
     // Wind
     WIND_MAX_KMH: 50,          // maps to WIND_MAX_DISPLACEMENT px

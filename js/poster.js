@@ -80,7 +80,6 @@ function layoutType() {
         y: startY + i * lineHeight,
     }));
 
-    state.typeLayerKeyWanted = `${state.locationText}|${size}|${width}x${height}`;
     sampleTypeOutline();
     state.textReady = true;
 }
@@ -291,13 +290,20 @@ function drawWindTrails(time) {
     // Thousands of separate line() calls each carry p5's full state setup.
     // Batching every trail into one path and stroking once is several times
     // cheaper for the same result.
+    // Long trails overlap heavily, so they need fewer sources to read as a
+    // continuous field. Striding keeps the total drawn length roughly bounded
+    // and stops a violent storm from costing three times a calm day.
+    const reach = Math.hypot(baseX, baseY) + turbScale;
+    const stride = constrain(Math.round(reach / 120), 1, 3);
+
     const ctx = drawingContext;
     ctx.save();
     ctx.strokeStyle = `rgba(255, 255, 255, ${profile.alpha})`;
     ctx.lineWidth = 0.5;
     ctx.beginPath();
 
-    for (const pt of state.points) {
+    for (let i = 0; i < state.points.length; i += stride) {
+        const pt = state.points[i];
         // Two independent noise lookups. Reusing one value for both axes
         // pinned every gust to the same 45° diagonal.
         const nx = noise(pt.x * ns, pt.y * ns, nt);
@@ -328,45 +334,25 @@ function drawWindTrails(time) {
     ctx.restore();
 }
 
-// The type never changes between frames, but the shadow that keeps it legible
-// is expensive to rasterise. Render it once into a layer and blit that.
-function ensureTypeLayer() {
-    if (state.typeLayer
-        && state.typeLayerKey === state.typeLayerKeyWanted
-        && state.typeLayer.width === width
-        && state.typeLayer.height === height) {
-        return;
-    }
-
-    const layer = createGraphics(width, height);
-    layer.clear();
-    layer.drawingContext.shadowColor = `rgba(0, 0, 0, ${CONFIG.TYPE_SHADOW_ALPHA})`;
-    layer.drawingContext.shadowBlur = CONFIG.TYPE_SHADOW_BLUR;
-    layer.drawingContext.shadowOffsetX = 0;
-    layer.drawingContext.shadowOffsetY = 0;
-    layer.fill(255);
-    layer.noStroke();
-    applyPosterFont(layer, state.typeSize);
-    layer.textAlign(LEFT, BASELINE);
-
-    for (const line_ of state.lines) {
-        layer.text(line_.text, line_.x, line_.y);
-    }
-
-    if (state.typeLayer) state.typeLayer.remove();
-    state.typeLayer = layer;
-    state.typeLayerKey = state.typeLayerKeyWanted;
-}
-
+// Drawn straight, not through a cached layer. The layer existed to avoid
+// re-rasterising the shadow every frame; with the shadow gone it saves about
+// 0.06 ms and costs a full-canvas buffer, so it is not worth keeping.
 function drawPosterType() {
-    ensureTypeLayer();
-    image(state.typeLayer, 0, 0);
+    push();
+    fill(255);
+    noStroke();
+    applyPosterFont(window, state.typeSize);
+    textAlign(LEFT, BASELINE);
+    for (const line_ of state.lines) {
+        text(line_.text, line_.x, line_.y);
+    }
+    pop();
 }
 
 function drawReadout() {
     push();
-    drawingContext.shadowColor = 'rgba(0, 0, 0, 0.8)';
-    drawingContext.shadowBlur = 8;
+    drawingContext.shadowColor = `rgba(0, 0, 0, ${CONFIG.READOUT_SHADOW_ALPHA})`;
+    drawingContext.shadowBlur = CONFIG.READOUT_SHADOW_BLUR;
     fill(255);
     noStroke();
     applyPosterFont(window, 12, CONFIG.READOUT_WEIGHT);
@@ -404,8 +390,8 @@ function drawImageryStatus() {
     const label = state.basemapFailed ? 'SATELLITE IMAGERY UNAVAILABLE' : 'LOADING SATELLITE IMAGERY';
 
     push();
-    drawingContext.shadowColor = 'rgba(0, 0, 0, 0.8)';
-    drawingContext.shadowBlur = 8;
+    drawingContext.shadowColor = `rgba(0, 0, 0, ${CONFIG.READOUT_SHADOW_ALPHA})`;
+    drawingContext.shadowBlur = CONFIG.READOUT_SHADOW_BLUR;
     applyPosterFont(window, 10, CONFIG.READOUT_WEIGHT);
     textAlign(LEFT, BOTTOM);
     fill(255, state.basemapFailed ? 150 : 200);

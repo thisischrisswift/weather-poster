@@ -86,8 +86,8 @@ function draw() {
 
     if (!state.textReady) {
         push();
-        drawingContext.shadowColor = 'rgba(0, 0, 0, 0.8)';
-        drawingContext.shadowBlur = 12;
+        drawingContext.shadowColor = `rgba(0, 0, 0, ${CONFIG.READOUT_SHADOW_ALPHA})`;
+        drawingContext.shadowBlur = CONFIG.READOUT_SHADOW_BLUR;
         fill(255);
         noStroke();
         textSize(24);

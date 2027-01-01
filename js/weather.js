@@ -123,8 +123,12 @@ function degreesToCardinal(degrees) {
 }
 
 // Map temperature (°C) to a colour across a darkened ROYGBIV spectrum.
-// Each stop clears 4.5:1 against white on its own; see CONFIG.TYPE_SHADOW_*
-// for how that is held once the satellite layer is composited on top.
+// Each stop clears 4.5:1 against white on its own. That margin is not held
+// once the SCREEN-blended satellite layer is composited on top, which can only
+// lighten the result — over snow or bright desert the name can approach white
+// on white. This is accepted deliberately: the name is not treated as
+// information that has to be read. The small readout, which does, keeps a
+// shadow of its own.
 function temperatureToColor(temp) {
     const stops = [
         { at: -50, color: [75, 25, 130] },   // dark purple
