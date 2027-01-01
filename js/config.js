@@ -24,10 +24,18 @@ const CONFIG = {
     TYPE_LINE_HEIGHT: 1.1,
     TYPE_BOX_W: 0.8,           // fraction of canvas width the type may occupy
     TYPE_BOX_H: 0.8,
-    // Outline sampling. The glyphs are stroked into an offscreen buffer at
-    // this weight and read back on the same grid, giving roughly one trail
-    // source per OUTLINE_SAMPLE_STEP pixels of contour.
+    // Outline sampling: the glyphs are stroked into an offscreen buffer and
+    // the opaque pixels are read back on a grid.
+    //
+    // The stroke weight is deliberately NOT tied to the grid step. A 1 px
+    // stroke lying on a horizontal edge spreads across two pixel rows at
+    // roughly half alpha each, which falls under the threshold below — so
+    // every flat top and bottom in the face dropped out entirely and those
+    // letters grew no trails. At 2 px the centre of the band is fully opaque
+    // whatever its sub-pixel position.
+    OUTLINE_STROKE_WEIGHT: 2,
     OUTLINE_SAMPLE_STEP: 1,
+    OUTLINE_ALPHA_THRESHOLD: 128,
     OUTLINE_MAX_POINTS: 6000,
 
     // The poster name carries no shadow, outline or scrim. It is deliberately
@@ -48,6 +56,13 @@ const CONFIG = {
     WIND_TURBULENCE: 0.3,      // fraction of displacement
     WIND_NOISE_SCALE: 0.01,
     WIND_NOISE_SPEED: 0.5,
+    // Per-point length variation, as a fraction of the base trail length.
+    // Without it every source on a flat edge travels exactly the same
+    // distance, so a horizontal top produces a uniform band that reads as a
+    // smudge, while curves and diagonals — whose sources sit at varying
+    // heights — overlap and read strongly. This is why flat letter tops
+    // looked like they grew no trails at all.
+    WIND_LENGTH_VARIATION: 0.75,
     KMH_TO_MPH: 0.621371,
 
     // Trend gradient

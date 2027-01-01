@@ -97,7 +97,7 @@ function sampleTypeOutline() {
     buffer.clear();
     buffer.noFill();
     buffer.stroke(255);
-    buffer.strokeWeight(step);
+    buffer.strokeWeight(CONFIG.OUTLINE_STROKE_WEIGHT);
     applyPosterFont(buffer, state.typeSize);
     buffer.textAlign(LEFT, BASELINE);
 
@@ -112,7 +112,7 @@ function sampleTypeOutline() {
     for (let y = 0; y < height; y += step) {
         const row = y * width;
         for (let x = 0; x < width; x += step) {
-            if (px[(row + x) * 4 + 3] > 128) points.push({ x, y });
+            if (px[(row + x) * 4 + 3] > CONFIG.OUTLINE_ALPHA_THRESHOLD) points.push({ x, y });
         }
     }
 
@@ -309,8 +309,11 @@ function drawWindTrails(time) {
         const nx = noise(pt.x * ns, pt.y * ns, nt);
         const ny = noise(pt.x * ns + 1000, pt.y * ns + 1000, nt);
 
-        let dx = baseX + (nx * 2 - 1) * turbScale;
-        let dy = baseY + (ny * 2 - 1) * turbScale;
+        // Vary each trail's length as well as its direction. Reusing nx for
+        // this costs no extra noise lookup.
+        const len = 1 + (nx * 2 - 1) * CONFIG.WIND_LENGTH_VARIATION;
+        let dx = baseX * len + (nx * 2 - 1) * turbScale;
+        let dy = baseY * len + (ny * 2 - 1) * turbScale;
 
         // Snow drifts where rain falls: rotate each trail off the fall line by
         // a noise-driven angle, so the field curls instead of streaking.
