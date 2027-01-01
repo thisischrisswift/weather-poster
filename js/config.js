@@ -36,7 +36,19 @@ const CONFIG = {
     OUTLINE_STROKE_WEIGHT: 2,
     OUTLINE_SAMPLE_STEP: 1,
     OUTLINE_ALPHA_THRESHOLD: 128,
-    OUTLINE_MAX_POINTS: 6000,
+    // Density is set as a fraction of the contour rather than as a flat
+    // count, because what decides whether the trails read as lines or as a
+    // wash is their spacing along the contour, which a fixed count cannot
+    // hold as the type size changes.
+    //
+    // Sampling a 2 px stroke band on a 1 px grid yields roughly two samples
+    // per pixel of contour, so keeping one in three gives about one trail
+    // every 1.5 px. Measured at 1900x1150: one in two washes out, one in
+    // three reads as lines, one in four reads as a coarse comb. Lower this
+    // for denser hatching, raise it for a sparser one.
+    OUTLINE_KEEP_ONE_IN: 3,
+    // Safety ceiling for very large canvases, to bound the frame cost.
+    OUTLINE_MAX_POINTS_ABS: 16000,
 
     // The poster name carries no shadow, outline or scrim. It is deliberately
     // not treated as something that must be read easily: the viewer already
@@ -53,8 +65,21 @@ const CONFIG = {
     // Wind
     WIND_MAX_KMH: 50,          // maps to WIND_MAX_DISPLACEMENT px
     WIND_MAX_DISPLACEMENT: 200,
+    // Trail lengths above are in pixels at this canvas height, and are scaled
+    // from it. Without that a given wind drew the same 23 px streak whether
+    // the type was 145 px or 275 px tall, so on a large display the trails
+    // shrank to a fringe around the letters instead of reading as a gesture
+    // across them.
+    WIND_SCALE_REFERENCE_H: 768,
     WIND_TURBULENCE: 0.3,      // fraction of displacement
     WIND_NOISE_SCALE: 0.01,
+    // The turbulence field is precomputed on this grid each frame and sampled
+    // bilinearly, rather than calling noise() twice per trail. p5's Perlin
+    // was costing nineteen times as much as drawing the lines themselves, so
+    // it, not the stroking, was what capped the number of trails. The noise
+    // feature size is 1 / WIND_NOISE_SCALE = 100 px, so a 24 px grid still
+    // samples each feature about four times.
+    NOISE_CELL_PX: 24,
     WIND_NOISE_SPEED: 0.5,
     // Per-point length variation, as a fraction of the base trail length.
     // Without it every source on a flat edge travels exactly the same
@@ -63,6 +88,13 @@ const CONFIG = {
     // heights — overlap and read strongly. This is why flat letter tops
     // looked like they grew no trails at all.
     WIND_LENGTH_VARIATION: 0.75,
+    // Trails are drawn one pixel apart, so at high density they overlap into
+    // a flat wash and stop reading as lines at all. Per-line alpha is scaled
+    // down as density rises, holding the total ink roughly constant: more
+    // lines make the texture finer rather than heavier. Measured against the
+    // density the profile alphas were originally tuned at.
+    TRAIL_REFERENCE_DENSITY_PER_MPX: 5300,
+    TRAIL_ALPHA_FLOOR: 0.3,
     KMH_TO_MPH: 0.621371,
 
     // Trend gradient

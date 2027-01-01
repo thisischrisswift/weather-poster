@@ -118,14 +118,84 @@ function sampleTypeOutline() {
 
     buffer.remove();
 
-    // Very long place names at a large size can sample into the tens of
-    // thousands; thin evenly rather than let the frame cost run away.
-    if (points.length > CONFIG.OUTLINE_MAX_POINTS) {
-        const keep = Math.ceil(points.length / CONFIG.OUTLINE_MAX_POINTS);
-        state.points = points.filter((_, i) => i % keep === 0);
-    } else {
-        state.points = points;
+    // Thin to the target spacing along the contour, then apply the absolute
+    // ceiling on top in case a very long name on a very large canvas is still
+    // too much after that.
+    let keep = CONFIG.OUTLINE_KEEP_ONE_IN;
+    if (points.length / keep > CONFIG.OUTLINE_MAX_POINTS_ABS) {
+        keep = Math.ceil(points.length / CONFIG.OUTLINE_MAX_POINTS_ABS);
     }
+
+    state.points = keep > 1 ? points.filter((_, i) => i % keep === 0) : points;
+}
+
+// --- Turbulence field ------------------------------------------------------
+//
+// p5's noise() was the single thing limiting how many trails the poster could
+// afford: two lookups per trail cost nineteen times as much as stroking the
+// lines. The field is instead evaluated once per frame on a coarse grid and
+// sampled bilinearly, which makes the per-frame noise cost depend on the
+// canvas size rather than on the number of trails.
+
+const noiseField = { cols: 0, rows: 0, z: null, a: null, b: null };
+
+function buildNoiseField(z) {
+    const cell = CONFIG.NOISE_CELL_PX;
+    const cols = Math.ceil(width / cell) + 2;
+    const rows = Math.ceil(height / cell) + 2;
+
+    if (noiseField.cols !== cols || noiseField.rows !== rows) {
+        noiseField.cols = cols;
+        noiseField.rows = rows;
+        noiseField.a = new Float32Array(cols * rows);
+        noiseField.b = new Float32Array(cols * rows);
+        noiseField.z = null;
+    }
+
+    if (noiseField.z === z) return;   // already built for this moment
+    noiseField.z = z;
+
+    const ns = CONFIG.WIND_NOISE_SCALE;
+    let i = 0;
+    for (let r = 0; r < rows; r++) {
+        const wy = r * cell * ns;
+        for (let c = 0; c < cols; c++, i++) {
+            const wx = c * cell * ns;
+            noiseField.a[i] = noise(wx, wy, z);
+            noiseField.b[i] = noise(wx + 1000, wy + 1000, z);
+        }
+    }
+}
+
+// Bilinear rather than nearest: adjacent trails sit about a pixel apart, so
+// nearest-cell lookup would hand whole 24 px blocks of them an identical
+// offset and the field would read as tiles.
+//
+// Both fields share one grid, so the cell index and fractions are computed
+// once per point and used twice. The results go into `noisePair` rather than
+// a fresh object, because this runs tens of thousands of times a frame.
+const noisePair = { a: 0, b: 0 };
+
+function sampleNoisePair(x, y, invCell, cols) {
+    const gx = x * invCell;
+    const gy = y * invCell;
+    const c0 = gx | 0;
+    const r0 = gy | 0;
+    const fx = gx - c0;
+    const fy = gy - r0;
+
+    const i = r0 * cols + c0;
+    const j = i + cols;
+
+    const a = noiseField.a;
+    const at = a[i] + (a[i + 1] - a[i]) * fx;
+    const ab = a[j] + (a[j + 1] - a[j]) * fx;
+    noisePair.a = at + (ab - at) * fy;
+
+    const b = noiseField.b;
+    const bt = b[i] + (b[i + 1] - b[i]) * fx;
+    const bb = b[j] + (b[j + 1] - b[j]) * fx;
+    noisePair.b = bt + (bb - bt) * fy;
 }
 
 // --- Trend gradient --------------------------------------------------------
@@ -260,15 +330,19 @@ function drawWindTrails(time) {
     const profile = precipProfile(w.condition.kind);
     const intensity = precipIntensity();
 
+    // Scale the whole gesture with the poster, so trail length stays
+    // proportional to the letterforms rather than fixed in pixels.
+    const posterScale = height / CONFIG.WIND_SCALE_REFERENCE_H;
+
     const windRad = radians(w.windDir);
     const displacement = map(
         constrain(w.windSpeed, 0, CONFIG.WIND_MAX_KMH),
         0, CONFIG.WIND_MAX_KMH,
         0, CONFIG.WIND_MAX_DISPLACEMENT
-    ) * profile.lengthMul;
+    ) * profile.lengthMul * posterScale;
 
     // How far precipitation drags a trail straight down.
-    const fall = profile.fall * intensity;
+    const fall = profile.fall * intensity * posterScale;
     if (displacement <= 0 && fall <= 0) return;
 
     // Meteorological convention: windDir is where the wind comes FROM, so the
@@ -284,8 +358,11 @@ function drawWindTrails(time) {
 
     const turbScale = (displacement * CONFIG.WIND_TURBULENCE + fall * 0.25) * profile.spread;
     const curl = profile.curl * intensity * TWO_PI;
-    const ns = CONFIG.WIND_NOISE_SCALE;
     const nt = prefersReducedMotion() ? 0 : time * CONFIG.WIND_NOISE_SPEED;
+    buildNoiseField(nt);
+    const invCell = 1 / CONFIG.NOISE_CELL_PX;
+    const fieldCols = noiseField.cols;
+    const lengthVariation = CONFIG.WIND_LENGTH_VARIATION;
 
     // Thousands of separate line() calls each carry p5's full state setup.
     // Batching every trail into one path and stroking once is several times
@@ -296,22 +373,32 @@ function drawWindTrails(time) {
     const reach = Math.hypot(baseX, baseY) + turbScale;
     const stride = constrain(Math.round(reach / 120), 1, 3);
 
+    // Hold the total ink roughly constant as density rises, so a denser
+    // sampling reads as a finer texture rather than a solid slab.
+    const density = state.points.length / ((width * height) / 1e6);
+    const inkScale = constrain(
+        CONFIG.TRAIL_REFERENCE_DENSITY_PER_MPX / density,
+        CONFIG.TRAIL_ALPHA_FLOOR,
+        1
+    );
+
     const ctx = drawingContext;
     ctx.save();
-    ctx.strokeStyle = `rgba(255, 255, 255, ${profile.alpha})`;
+    ctx.strokeStyle = `rgba(255, 255, 255, ${profile.alpha * inkScale})`;
     ctx.lineWidth = 0.5;
     ctx.beginPath();
 
     for (let i = 0; i < state.points.length; i += stride) {
         const pt = state.points[i];
-        // Two independent noise lookups. Reusing one value for both axes
-        // pinned every gust to the same 45° diagonal.
-        const nx = noise(pt.x * ns, pt.y * ns, nt);
-        const ny = noise(pt.x * ns + 1000, pt.y * ns + 1000, nt);
+        // Two independent fields. Reusing one value for both axes pinned
+        // every gust to the same 45° diagonal.
+        sampleNoisePair(pt.x, pt.y, invCell, fieldCols);
+        const nx = noisePair.a;
+        const ny = noisePair.b;
 
-        // Vary each trail's length as well as its direction. Reusing nx for
-        // this costs no extra noise lookup.
-        const len = 1 + (nx * 2 - 1) * CONFIG.WIND_LENGTH_VARIATION;
+        // Vary each trail's length as well as its direction, so a flat edge
+        // gets a ragged fringe rather than a uniform band.
+        const len = 1 + (nx * 2 - 1) * lengthVariation;
         let dx = baseX * len + (nx * 2 - 1) * turbScale;
         let dy = baseY * len + (ny * 2 - 1) * turbScale;
 
