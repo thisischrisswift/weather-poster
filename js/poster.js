@@ -389,6 +389,50 @@ function drawReadout() {
 
 // Four encodings is past what reads without a key, so the condition is also
 // named in words. The image can be evocative while the text stays exact.
+// The satellite export can take a couple of seconds, and until now a slow or
+// failed request was completely silent — the poster just sat on flat colour
+// with no way to tell whether anything was coming. A caption and a sweeping
+// rule under the readout say which it is.
+function drawImageryStatus() {
+    if (!state.basemapLoading && !state.basemapFailed) return;
+
+    // Drawn straight from draw(), not from drawReadout(): the readout only
+    // appears once the type is laid out, and the first imagery request is
+    // in flight well before that.
+    const crowded = hasTouchStepper() || width < CONFIG.NARROW_CANVAS_PX;
+    const y = height - CONFIG.PADDING - (crowded ? CONFIG.STEPPER_CLEARANCE_PX : 0) + 14;
+    const label = state.basemapFailed ? 'SATELLITE IMAGERY UNAVAILABLE' : 'LOADING SATELLITE IMAGERY';
+
+    push();
+    drawingContext.shadowColor = 'rgba(0, 0, 0, 0.8)';
+    drawingContext.shadowBlur = 8;
+    applyPosterFont(window, 10, CONFIG.READOUT_WEIGHT);
+    textAlign(LEFT, BOTTOM);
+    fill(255, state.basemapFailed ? 150 : 200);
+    noStroke();
+    text(label, CONFIG.PADDING, y);
+
+    if (state.basemapLoading) {
+        const w = textWidth(label);
+        const track = y + 4;
+        noStroke();
+        fill(255, 60);
+        rect(CONFIG.PADDING, track, w, 1);
+
+        // A short bar sweeping the width of the caption. Under reduced motion
+        // it simply rests full-width rather than animating.
+        fill(255, 190);
+        if (prefersReducedMotion()) {
+            rect(CONFIG.PADDING, track, w, 1);
+        } else {
+            const span = w * 0.35;
+            const t = (millis() / 900) % 1;
+            rect(CONFIG.PADDING + (w - span) * (1 - Math.cos(t * TWO_PI)) / 2, track, span, 1);
+        }
+    }
+    pop();
+}
+
 function weatherReadout() {
     const w = state.weather;
     if (!w.loaded) return w.error ? `WEATHER UNAVAILABLE - ${w.error}` : 'WEATHER LOADING';

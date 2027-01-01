@@ -35,6 +35,8 @@ const state = {
 
     // Layers
     basemap: null,
+    basemapLoading: false,
+    basemapFailed: false,
     typeLayer: null,        // cached p5.Graphics holding the shadowed type
     typeLayerKey: null,
     typeLayerKeyWanted: null,

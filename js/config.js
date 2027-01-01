@@ -34,8 +34,11 @@ const CONFIG = {
     // but the SCREEN-blended satellite layer can only lighten it, so contrast
     // is guaranteed locally by a shadow under the type rather than by the
     // background colour alone. See drawPosterType().
-    TYPE_SHADOW_BLUR: 28,
-    TYPE_SHADOW_ALPHA: 0.85,
+    // Tight and soft, not a halo. At 28/0.85 this read as a drawn outline or a
+    // bevel around the letterforms, especially at weight 400. It only has to
+    // darken the pixels immediately under the glyph edge.
+    TYPE_SHADOW_BLUR: 9,
+    TYPE_SHADOW_ALPHA: 0.5,
 
     // Wind
     WIND_MAX_KMH: 50,          // maps to WIND_MAX_DISPLACEMENT px
@@ -68,7 +71,11 @@ const CONFIG = {
 
     // Basemap (Esri World Imagery export)
     BASEMAP_HALF_HEIGHT_DEG: 0.05,   // ~5.5 km above and below centre
-    BASEMAP_MAX_PX: 2048,            // Esri export caps out around 4096
+    // Measured against the Esri export: requests at or below 1536 px return in
+    // about two seconds, while 1792 px and above take fifteen to twenty. The
+    // cliff is sharp and repeatable, so stay under it and let the image scale
+    // up — it is grayscale, screen-blended and often half-hidden by fog.
+    BASEMAP_MAX_PX: 1536,
     BASEMAP_TINT_ALPHA: 190,         // damps how much SCREEN lightens the base
     BASEMAP_MAX_ABS_LAT: 85,         // keep cos(lat) away from zero
 

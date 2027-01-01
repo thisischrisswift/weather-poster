@@ -94,12 +94,14 @@ function draw() {
         textAlign(CENTER, CENTER);
         text(state.locationText, width / 2, height / 2);
         pop();
+        drawImageryStatus();
         return;
     }
 
     drawWindTrails(time);
     drawPosterType();
     drawReadout();
+    drawImageryStatus();
 }
 
 // --- Location handling -----------------------------------------------------

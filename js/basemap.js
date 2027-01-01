@@ -68,6 +68,8 @@ function updateBasemap(force = false) {
     basemapKey = url;
 
     const token = ++basemapRequestToken;
+    state.basemapLoading = true;
+    state.basemapFailed = false;
 
     loadImage(
         url,
@@ -80,11 +82,14 @@ function updateBasemap(force = false) {
                 console.warn("Could not desaturate basemap:", error);
             }
             state.basemap = img;
+            state.basemapLoading = false;
         },
         (error) => {
             if (token !== basemapRequestToken) return;
             console.error("Failed to load satellite basemap", error);
             state.basemap = null; // fall back to the flat temperature colour
+            state.basemapLoading = false;
+            state.basemapFailed = true;
         }
     );
 }
